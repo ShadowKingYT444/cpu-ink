@@ -1,0 +1,9 @@
+# made by the commands of the README
+/reader-v5/
+/reader-v5.pt
+/example_letters/
+/.cache/
+/*.png
+*.partial/
+__pycache__/
+.pytest_cache/

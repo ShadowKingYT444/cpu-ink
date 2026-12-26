@@ -1,0 +1,46 @@
+MIT License (the code, the texts and the tables of measured numbers in this folder; not the pictures in figures/)
+
+Copyright (c) 2026 The cpu-ink authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+Code of other people
+
+Two parts of this package come from other projects. Both projects use the MIT licence with the same text
+as above. Their copyright notices are:
+
+- villa_patch/0002-openvino-int8.patch changes files of villa (github.com/ScrollPrize/villa) and has lines of them:
+  Copyright (c) 2024 Vesuvius Challenge
+  It also has lines of villa PR #2453 (OpenVINO backend) by divyadityabhardwaj.
+- focus_along_depth in cpu_ink/reader_v5.py does the same as AutoFocus.forward of Reader V5
+  (github.com/DomRusso2/reader-v5) and was written from it:
+  Copyright (c) 2026 Domenico Russo
+
+
+Pictures
+
+The files in figures/ are under CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/).
+They show CT of the Vesuvius Challenge open data (CC BY-NC 4.0), labels by Youssef Nader (CC BY-NC 4.0)
+and Jeff Chen (MIT), and published maps from the KALAMOS test pages by AndreasHad (CC BY-NC 4.0).
+
+Not in this package
+
+Model weights, scans, labels and test pages. Each has its own licence; for example, the weights of
+Reader V5 are CC BY-NC 4.0 by Domenico Russo.

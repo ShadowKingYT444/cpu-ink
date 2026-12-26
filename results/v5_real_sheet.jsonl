@@ -1,0 +1,7 @@
+{"name": "first_start_fast", "ok": true, "wall_s": 183.3, "cpu_s": 203.5, "peak_gb": 4.2, "load": 6.2431640625}
+{"name": "second_start_fast", "ok": true, "wall_s": 169.4, "cpu_s": 188.7, "peak_gb": 3.56, "load": 5.81591796875}
+{"name": "exact", "ok": true, "wall_s": 434.8, "cpu_s": 330.8, "peak_gb": 3.39, "load": 12.7314453125}
+{"name": "author", "ok": true, "wall_s": 355.3, "cpu_s": 415.4, "peak_gb": 2.99, "load": 12.97216796875}
+{"name": "resumed", "ok": true, "wall_s": 153.4, "cpu_s": 144.6, "peak_gb": 3.35, "load": 7.02001953125}
+{"name": "convert_only", "ok": true, "wall_s": 13.2, "cpu_s": 12.5, "peak_gb": 0.77, "load": 6.56591796875}
+{"name": "fast_1_stream", "ok": true, "wall_s": 311.7, "cpu_s": 219.6, "peak_gb": 2.39, "load": 7.162109375}

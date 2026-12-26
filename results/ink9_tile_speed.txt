@@ -1,0 +1,8 @@
+vnni_d s42_fp32 cpu ms 218 (min 182) {'brgconv_avx512_f32': 60, 'brgconv_avx512_1x1_f32': 6} load 6
+vnni_d s42_int8d cpu ms 104 (min 93) {'brgconv_avx512_f32': 2, 'brgconv_avx512_I8': 58, 'brgconv_avx512_1x1_I8': 5, 'brgconv_avx512_1x1_f32': 1} load 6
+avx2_d s42_fp32 cpu ms 308 (min 274) {'brgconv_avx2_f32': 60, 'brgconv_avx2_1x1_f32': 6} load 6
+avx2_d s42_int8d cpu ms 232 (min 199) {'brgconv_avx2_f32': 2, 'jit_avx2_I8': 58, 'jit_avx2_1x1_I8': 5, 'brgconv_avx2_1x1_f32': 1} load 6
+vnni_d s42_fp32 cpu ms 202 (min 188) {'brgconv_avx512_f32': 60, 'brgconv_avx512_1x1_f32': 6} load 6
+vnni_d s42_int8d cpu ms 101 (min 95) {'brgconv_avx512_f32': 2, 'brgconv_avx512_I8': 58, 'brgconv_avx512_1x1_I8': 5, 'brgconv_avx512_1x1_f32': 1} load 5
+avx2_d s42_fp32 cpu ms 286 (min 276) {'brgconv_avx2_f32': 60, 'brgconv_avx2_1x1_f32': 6} load 5
+avx2_d s42_int8d cpu ms 205 (min 196) {'brgconv_avx2_f32': 2, 'jit_avx2_I8': 58, 'jit_avx2_1x1_I8': 5, 'brgconv_avx2_1x1_f32': 1} load 5
