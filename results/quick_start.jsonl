@@ -9,3 +9,10 @@
 {"step": "second start", "ok": true, "wall_s": 122.9, "cpu_s": 245.6, "peak_gb": 2.36, "load_before": 3.5, "time": "2026-12-26T16:48:19Z"}
 {"step": "exact", "ok": true, "wall_s": 173.8, "cpu_s": 358.2, "peak_gb": 2.44, "load_before": 4.9, "time": "2026-12-26T16:51:13Z"}
 {"step": "author", "ok": true, "wall_s": 266.5, "cpu_s": 491.5, "peak_gb": 2.36, "load_before": 5.5, "time": "2026-12-26T16:55:39Z"}
+{"step": "install torch, openvino, pytest, Reader V5 and huggingface_hub", "ok": true, "wall_s": 27, "version": "today"}
+{"step": "download weights and cut the example", "ok": true, "wall_s": 4, "version": "today"}
+{"step": "first start, with the conversion of the weights", "ok": true, "wall_s": 118, "version": "today"}
+{"step": "the same command again", "ok": true, "wall_s": 82, "version": "today"}
+{"step": "the same command again", "ok": true, "wall_s": 77, "peak_gb": 2.63, "version": "today"}
+{"step": "--mode exact", "ok": true, "wall_s": 128, "version": "today"}
+{"step": "author's program, 1 tile per batch", "ok": true, "wall_s": 369, "version": "today"}

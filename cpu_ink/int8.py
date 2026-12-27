@@ -2,7 +2,8 @@
 
 Only the inputs and weights of convolutions are quantized. Normalisation layers, activations, sums and pooling stay in FP32: they run in
 FP32 anyway, so a quantizer there costs accuracy. A few cheap convolutions stay in FP32 as well, because they cause most of the error:
-those that read raw CT (heavy-tailed values), those that read depth-pooled features, and those that give a logit or an offset.
+those that read raw CT (heavy-tailed values), those that read depth-pooled features, those that look only along the depth (the attention of Reader V5), and
+those that give a logit or an offset.
 """
 from __future__ import annotations
 
@@ -21,13 +22,18 @@ def quantizable(model) -> list:
         inputs, outputs = (first, second) if conv.get_type_name() == "ConvolutionBackpropData" else (second, first)
         return inputs == 1 or (outputs == 1 and len(kernel) == 2)
 
+    def looks_along_depth(conv) -> bool:
+        kernel = list(conv.input_value(1).get_shape()[2:])
+        return len(kernel) == 3 and kernel[0] > 1 and kernel[1:] == [1, 1]
+
     def reads_pooled_depth(conv) -> bool:
         source = conv.input_value(0).get_node()
         return source.get_type_name() == "Concat" and any(
             i.get_source_output().get_node().get_type_name() in ("ReduceMax", "ReduceSum") for i in source.inputs()
         )
 
-    return [op for op in model.get_ordered_ops() if op.get_type_name() in CONV and not reads_ct_or_gives_logit(op) and not reads_pooled_depth(op)]
+    stay = (reads_ct_or_gives_logit, looks_along_depth, reads_pooled_depth)
+    return [op for op in model.get_ordered_ops() if op.get_type_name() in CONV and not any(rule(op) for rule in stay)]
 
 
 def input_groups(model) -> dict[str, list]:

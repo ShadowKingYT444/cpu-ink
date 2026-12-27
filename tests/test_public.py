@@ -1,4 +1,4 @@
-"""This package holds code, measured numbers and five pictures: no weights, no scans, no maps, no local paths, no email addresses.
+"""This package holds code, measured numbers and six pictures: no weights, no scans, no maps, no local paths, no email addresses.
 
 `problems(folder)` looks at every file. `python tests/test_public.py [folder]` prints what it finds."""
 import re
@@ -7,9 +7,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TEXT = {".py", ".md", ".json", ".jsonl", ".txt", ".patch", "LICENSE", ".gitignore"}
-PICTURES = {"figures/v5_maps.png", "figures/example_letters.png", "figures/ink9_maps.png", "figures/ink9_ap_change.png", "figures/manbp_maps.png"}
+PICTURES = {"figures/v5_maps.png", "figures/v5_profile.png", "figures/example_letters.png", "figures/ink9_maps.png", "figures/ink9_ap_change.png", "figures/manbp_maps.png"}
 SKIP = {".git", "__pycache__", ".pytest_cache"}
-MADE = re.compile(r"(reader-v5|example_letters|\.cache|[^/]+\.partial)(/|$)|reader-v5\.pt$|[^/]+\.png$")  # made by the commands of the README, see .gitignore
+MADE = re.compile(r"(\.?v?env|reader-v5|example_letters|\.cache|[^/]+\.partial)(/|$)|reader-v5\.pt$|[^/]+\.png$")  # made by the commands of the README, see .gitignore
 LIMIT = 1_000_000
 PRIVATE = re.compile(r"/home/[a-z]|/roo[t]/|/tm[p]/|/Users/[A-Za-z]|scratch" + r"pad|coordin" + r"ator|\b[Tt]rack [A-Z]\b|(?<![\w/:])[\w.+-]*\w@[\w-]+\.[A-Za-z]{2,}")
 

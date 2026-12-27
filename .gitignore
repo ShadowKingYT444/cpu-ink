@@ -1,5 +1,8 @@
 # made by the commands of the README
 /reader-v5/
+/env/
+/venv/
+/.venv/
 /reader-v5.pt
 /example_letters/
 /.cache/

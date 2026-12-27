@@ -1,7 +1,7 @@
 # The rules, and what happened
 
-Every rule was written before the result that it judges. The quotes are word for word from our log of 26 December 2026; only names of agents of our work group are replaced, in square
-brackets. All times are UTC and come from this log. Our working repository was private, so you cannot check them from outside. Corrections that we found later stand below the quotes. "AP" is average precision, "FP32" the original network, "INT8" the 8-bit version. The work was done with the help of AI agents.
+Every rule was written before the result that it judges. The quotes are word for word from our log of 26 and 27 December 2026; only names of agents of our work group are replaced, in square
+brackets. All times are UTC and come from this log. One exception: the rule of 26 December, 14:10, for the time table stands only in this file, and our first saved copy of it is from 16:14, just after that table. Our working repository was private, so you cannot check them from outside. Corrections that we found later stand below the quotes. "AP" is average precision, "FP32" the original network, "INT8" the 8-bit version. The work was done with the help of AI agents.
 
 | rule | written | about | result |
 |---|---|---|---|
@@ -10,6 +10,9 @@ brackets. All times are UTC and come from this log. Our working repository was p
 | 3 | 06:00 | ink_9um, second INT8 version (`int8d`), on a scroll that we had not used | **passed** 07:11 |
 | 4 | 06:07, details 06:39 | Reader V5 | speed step **passed** 06:59, accuracy step **passed** 10:17 |
 | 5 | 07:40 | Argus V3 | **passed** 11:48 |
+| 6 | 27 Dec, 02:40 | Reader V5 with fewer tiles (less overlap) | **failed** 27 Dec, 05:18: not used |
+| 7 | 27 Dec, 04:50 | Reader V5, same network without copies between memory orders | accuracy **passed** 27 Dec, 05:46; final version **passed** 08:42 |
+| 8 | 27 Dec, 05:19 | Reader V5 with more overlap | **not finished**: stopped before any score |
 
 `int8d` is the version in this package.
 
@@ -209,6 +212,73 @@ Result:
 > 11:48 UTC, INT8 for Argus V3 (FIFTH RULE, one run): PASS. 9 windows: mean AP -0.0004, 95% CI [-0.0018, +0.0009], worst -0.0024; PHerc0841 -0.0006, PHerc1447 -0.0004; one value for
 > each of 4 sheets -0.0003 [-0.0016, +0.0010]; blank called ink at 80% recall +0.11 points; 2.09x less CPU time than FP32 in OpenVINO. Weights file c47fa4c6c62606ae.
 
+## Rule 6: Reader V5 with fewer tiles (failed)
+
+Written on 27 December at 02:40 UTC, before any number:
+
+> Why: Reader V5 reads tiles of 384 px with 50% overlap, so inside a large sheet each pixel is calculated four times. The author's program has the option `--overlap`, but we found no test of what less overlap costs
+> (README files of reader-v5, reader-v5-fast, sheetstream, vesuvius-lite, ink-sdk, 27 Dec). FP32 users and GPU users can use the result too.
+> 1. Tuning (labels are read): the first-volume KALAMOS pages of PHerc0139 (8), PHerc0343P (8) and PHerc0009B (every second one in the order of pages.json: 9 of 18), all 1536 x 1536 px. V5 knows sheets of these scrolls. INT8 network, unchanged. Candidates:
+>    - fixed overlap 1/3, 1/4, 1/8 and 0 (a new tile every 256, 288, 336, 384 px);
+>    - adaptive: first the tiles of overlap 0; then every other tile of the 50% grid whose area holds, in the first map, at least 0.1% of its papyrus pixels with probability above t, for t = 0.2, 0.3, 0.5.
+>    Choice: the candidate with the fewest tiles for which the change of AP against the 50% grid (same INT8 network) is at least -0.002 on the mean of the three scrolls and at least -0.005 on each scroll. If none passes, stop.
+>    For the adaptive kind the tiles are counted on the tuning pages; fixed and adaptive are compared by this count.
+> 2. Test, one time, one setting: the same 33 pages of the four scrolls that V5 never used, against the published FP32 maps (50% overlap), so the loss of INT8 and of fewer tiles count together. Limits as in Rule 4:
+>    mean AP change >= -0.005, no scroll below -0.01, blank papyrus called ink at 80% recall at most +0.5 points. These pages were used one time before for INT8 at 50%; no choice was made on them.
+> 3. If it passes: option in the program, wall time measured with the same setting also for PyTorch (the honest comparison), and the text says which part comes from INT8 and which part from fewer tiles.
+>    Default stays 50% unless the test passes; the author's result can always be had with --overlap 0.5.
+> 4. Known weakness: small pages have more border, where all settings see a pixel one time. The pages of 0841 and 1447 are large enough for the normal grid, those of 0306B and 0846B are not (last tile is pushed inside).
+>    So the result for 0841 and 1447 is also given alone.
+
+Tuning, 25 pages of scrolls that Reader V5 knows (`results/v5_overlap_tuning.json`): a new tile every 256, 288, 336 and 384 px changed the mean AP by -0.0048, -0.0085, -0.0013 and -0.0096. The adaptive kinds
+passed but saved at most 19% of the tiles. Then we wrote, at 04:28 UTC and before the test:
+
+> By the rule the test setting is 336 px. Warning, written before the test: the order is not logical (336 px has less overlap than 288 px and 256 px, which fail), and the intervals are about 0.01 wide. The pass can be luck: the place of
+> the tiles alone moves AP by some thousandths. On pages of 1536 px, 288 and 336 px also have the same number of tiles.
+> **Stricter rule, before the test:** 336 px counts as passed only if it is inside the limits of point 2 AND 288 px is inside the same limits on the same test pages. If only one of the two passes, the result is "not proved", the default stays
+> at 50%, and the table is reported as information.
+
+Result of the test, 33 pages of four scrolls that Reader V5 never used (`results/v5_overlap_test.json`): **both settings failed.** 336 px: mean AP -0.034 (95% interval -0.042 to -0.021), worst scroll -0.093. 288 px: mean AP -0.016
+(-0.023 to -0.006), worst scroll -0.035. The table is in `DETAILS.md`, section 3.
+
+## Rule 7: Reader V5 without copies between memory orders
+
+The cause and the change are in `DETAILS.md`, section 6. On the way we found that eight small convolutions along the depth, which now really ran in INT8, moved the map (mean difference to FP32 on one tile 0.0049, not 0.0015 as before). They
+stay in FP32. Written on 27 December at 04:50 UTC, when single tiles had been timed and compared, but nothing had been scored on labels:
+
+> Rule, before the final version is timed or scored:
+> 1. FP32: largest difference to the released `exact` map at most 1 of 255 grey levels, on 6 tiles of tuning pages. If not, not used.
+> 2. INT8: mean difference to FP32 on the same tiles at most 1.1 times that of the released INT8 network.
+> 3. Then the 33 test pages again, one time, with the limits of Rule 4 (mean AP change >= -0.005, no scroll below -0.01, blank called ink <= +0.5 points). This is a check that nothing broke; no choice depends on it.
+> 4. Time as before: quiet machine, whole command, pairs with PyTorch, 1, 2 and 4 threads, laptop only if the user connects it again.
+
+Results:
+
+- Points 1 and 2, 6 tiles: FP32 at most 0.14 of 255 grey levels. INT8: mean difference 0.00179, before 0.00188.
+- Point 3, one run, 05:46 UTC: **passed.** Mean AP -0.0006 (95% interval -0.0021 to +0.0016), worst scroll -0.0027, blank papyrus called ink +0.09 points. The version before had -0.0004, -0.0025 and +0.13 points
+  (`results/v5_score_before.json`). These 33 pages were used for both versions; no choice was made on them.
+- Point 4: times below.
+
+**One more change after this result.** Written at 08:06 UTC, after a first complete time table (see "Third table" below) and before the final version was scored or timed with whole commands:
+
+> With 4 threads the gain was smaller than expected. Reason: OpenVINO splits the mean of a whole channel between threads only by blocks of 16 channels, so the largest layers (16 channels) used one thread. Change: mean over each
+> layer in depth first, then over depth and group. One tile, 4 threads, 8 mixed rounds: 1.53 -> 1.42 s. Same formula, FP32 even closer to the released map.
+> Final version. Again: tests, points 1 and 2, the 33 pages (point 3, same limits; the numbers of the final version count, also if they are worse), then the whole time table with the same rule. No more changes after this, except faults.
+
+Results of the final version: points 1 and 2: FP32 at most 0.005 of 255 grey levels, INT8 mean difference 0.00178. Point 3: 33 pages, one run, 08:42 UTC: **passed.** Mean AP -0.0003 (95% interval -0.0017 to +0.0019),
+worst scroll -0.0025, blank papyrus called ink +0.13 points (`results/v5_score.json`). The scores of the version in between are in `results/v5_score_between.json`.
+
+## Rule 8: Reader V5 with more overlap
+
+Written on 27 December at 05:19 UTC, before any number:
+
+> Rule 6 shows that on new scrolls the map gets better with more overlap up to 50%. Does it go on? The time that Rule 7 saves could pay for it.
+> One setting: a new tile every 128 px (`--overlap 0.6667`), about 2.1 times as many tiles. INT8 network of Rule 7, the same 33 pages, against the published FP32 maps at 50%. One run, no choice of a setting.
+> Claimed as an improvement only if: mean AP change > 0 with a 95% interval above 0, no scroll below -0.005, and blank papyrus called ink not higher on the mean. Known weakness: these pages were used several times now; no choice was
+> made on them for this question except the idea itself. If it fails, one line in DETAILS.md says so.
+
+Result: none. At 11:01 UTC we stopped the calculation after 6 of the 33 pages to save time. Nothing was scored, so we do not know the answer, and the package claims nothing about it.
+
 ## Wall time of the whole command
 
 The plan was 3 rounds for each number of threads. This is what we did:
@@ -218,6 +288,8 @@ The plan was 3 rounds for each number of threads. This is what we did:
 > 1 thread 272 -> 141 s (1.93x, 1 run each). Peak memory 2.3 -> 1.9 GB. The author's command as it is: 128 s and 6.2 GB at 4 threads (1 run). PyTorch with 4 tiles per batch: 113 s at 4
 > threads (5.9 GB), 194 s at 2 threads. Changes during the window, after the first times were seen: the baseline became 1 tile per batch (fair for time and memory), and rounds were
 > dropped to fit into 48 minutes. Headline: 1.6 to 2 times faster for the whole command, not the 2.04x of one tile.
+
+(This file is now `results/v5_wall_first.jsonl`.)
 
 An independent review then found two faults: OpenVINO tied its threads to fixed cores, and the baseline (weights in channels-last layout) was not the fastest PyTorch setting. So we measured
 the table again. The rule, written at 14:10, before the first run of the new table:
@@ -233,13 +305,42 @@ the table again. The rule, written at 14:10, before the first run of the new tab
 >   is worse than in the first table, it still replaces the first table.
 > - Busy machine: the same with two other programs that only count (no fixed core), torch1 and int8, 4 and 2 threads, 2 rounds. It is a separate table and never used for the first line.
 
-Result of the new table (39 runs: 31 quiet, 8 busy; all rows are in `results/v5_wall.jsonl`):
+Result of the new table (39 runs: 31 quiet, 8 busy; all rows are now in `results/v5_wall_old_machine.jsonl`):
 
 - Every run ended without an error, and other programs used at most 0.07 cores in the quiet runs. So no run was replaced.
 - INT8 against the faster PyTorch setting that was measured at that thread number: 1.89x with 4 threads (single rounds 1.78 to 1.99), 2.02x with 2 threads (1.81 to 2.05), 1.75x with 1 thread
-  (1.74 to 1.76). First line of the README: 1.7 to 2 times. With 2 threads and 1 thread, `torch4` was not a part of this table, as the rule says.
+  (1.74 to 1.76). First line of the README at that time: 1.7 to 2 times. With 2 threads and 1 thread, `torch4` was not a part of this table, as the rule says.
 - For 4 threads this is a little lower than in the first table (1.96x), for 2 threads higher (1.61x before), for 1 thread lower (1.93x before).
 - Busy machine: 2.10x with 2 threads and 3.90x with 4 threads. As the rule says, these numbers are not used for the first line.
+
+**Third table, for the version without copies between memory orders.** Our cloud machine was replaced by another one (Intel Xeon 2.10 GHz with AMX instructions, 4 cores, 260 MB of cache), so old and new times cannot be
+mixed, and all programs were timed again. The rule, written on 27 December at 05:15 UTC, before the first whole command:
+
+> Rule for the table:
+> - Main table: AMX switched off for all programs (`ONEDNN_MAX_CPU_ISA=AVX512_CORE_VNNI`), because the first line of the README is for normal computers. Same page (PHerc0846B, 15 tiles), same commands and same way of counting as in the
+>   rule of 26 December, 14:10. New command `int8_old`: the released version (commit 87b1f9f) with its own converted network.
+> - Cells: 4 threads author, torch1, torch4, exact, int8_old, int8, 3 rounds; 2 threads torch1, torch4, exact, int8_old, int8, 3 rounds; 1 thread torch1, torch4, int8, 2 rounds. (torch4 now for each number of threads, so that the
+>   baseline is always the best setting that we know.)
+> - Second table: a page of the size of a real reading job (PHerc0841, 1536 x 1536 px, 49 tiles): 4 threads torch1, torch4, int8, 2 rounds. Third table: main page with all instructions (AMX), 4 threads, torch4, int8_old, int8, 2 rounds.
+> - A run counts under the same conditions as before (other programs at most 0.25 cores). First line of the README: lowest and highest ratio of medians of the main table against the faster PyTorch setting at each number of threads.
+>   If a number is worse than the one in the README now, it still replaces it.
+
+What happened:
+
+1. **05:48 to 06:03 UTC, a first try, stopped after 15 runs.** INT8 with 4 threads was slower than we expected: 53 s for PyTorch, 33 s for INT8 (1.62x). We stopped to look for the reason. The runs of cpu-ink had to compile the network again,
+   because the stored network of OpenVINO was from another instruction set. The rule says that it is already stored. So we started the whole table again, with one run of cpu-ink before each block to store it.
+2. **06:23 to 07:40 UTC, a complete table (51 quiet runs).** INT8 against the faster PyTorch setting: 1.83x with 4 threads, 2.01x with 2, 2.32x with 1. Then came the last change of Rule 7, so everything had to be measured again.
+3. **08:42 to 10:16 UTC, the final table (59 runs), with the version of today and the same rule**: 39 runs of the main table, 6 with the larger page, 6 with AMX, 8 on a busy machine. We added the busy machine (two other programs, 4 and 2 threads,
+   `torch1` and `int8`, 2 rounds) to the plan at 08:18, before this table started. Every run ended without an error, and other programs used at most 0.03 cores in the quiet runs. So no run was replaced.
+
+All rows of 1 and 2 are in `results/v5_wall_superseded.jsonl`, those of 3 in `results/v5_wall.jsonl`.
+
+Result of the final table: INT8 against the faster PyTorch setting: 2.37x with 4 threads (single rounds 2.20 to 3.05), 2.33x with 2 threads (2.25 to 2.60), 2.47x with 1 thread (2.31 to 2.62). Larger page: 2.32x. With AMX: 2.73x. Busy
+machine: 6.05x with 4 threads and 2.26x with 2 threads.
+
+**The README does not follow the rule here, because the rule gives a number that is too good.** By the rule, its first line would be "2.3 to 2.5 times". But PyTorch with 4 threads was slower in the final table (55 to 86 s) than in the two tables
+before (53 to 62 s), although nothing in its commands had changed. So we decided, after we saw the numbers, to use the median of all PyTorch runs of that day: 1.97x, 2.32x and 2.31x with 4, 2 and 1 threads. First line of the README: 2 to 2.3
+times.
 
 ## PHercMANBp (DETAILS.md, section 9)
 

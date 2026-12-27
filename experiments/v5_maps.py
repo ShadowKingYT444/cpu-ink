@@ -1,7 +1,7 @@
 """INT8 maps of Reader V5 for the KALAMOS test pages: `python v5_maps.py <pack folder> <reader-v5.pt> <output folder> [page name ...]`.
 
 Without page names: all 33 pages of the test. One file for each page (logit x 1000, int16); a page that already has its file is left out.
-Uses 2 threads and 2 tiles at the same time, like the run in results/v5_int8_pages.jsonl. Then run v5_score.py.
+Uses 4 threads and 2 tiles at the same time. Then run v5_score.py.
 """
 import json
 import os
@@ -22,7 +22,7 @@ if __name__ == "__main__":
     pack, out = Path(pack), Path(out)
     out.mkdir(parents=True, exist_ok=True)
     names = names or [p["name"] for p in json.loads((pack / "pages.json").read_text()) if p["scroll"] in SCROLLS and p["volume"] == "first"]
-    reader = CpuReader(checkpoint, mode="fast", threads=2, streams=2)
+    reader = CpuReader(checkpoint, mode="fast", threads=4, streams=2)
     for name in names:
         if (out / f"{name}.npy").exists():
             continue

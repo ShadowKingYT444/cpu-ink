@@ -1,0 +1,21 @@
+Reader V5, one tile, 1 thread, computing time, mean of 6 tiles (experiments/v5_same_map.py), new machine, 27 December.
+exact = FP32, fast = INT8. before = first version, now = version of today. ALL = with AMX.
+
+ALL before
+exact 13.46 CPU s for a tile
+fast 7.13 CPU s for a tile
+ALL now
+exact 10.18 CPU s for a tile
+fast 4.09 CPU s for a tile
+AVX512_CORE_VNNI before
+exact 13.25 CPU s for a tile
+fast 7.96 CPU s for a tile
+AVX512_CORE_VNNI now
+exact 10.29 CPU s for a tile
+fast 5.15 CPU s for a tile
+AVX2_VNNI before
+exact 20.70 CPU s for a tile
+fast 10.89 CPU s for a tile
+AVX2_VNNI now
+exact 17.36 CPU s for a tile
+fast 8.43 CPU s for a tile

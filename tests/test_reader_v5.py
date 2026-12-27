@@ -46,6 +46,30 @@ def read(path):
     return cv2.imread(str(path), cv2.IMREAD_UNCHANGED).astype(int)
 
 
+@pytest.mark.parametrize("shape", [(1, 48, 8, 20, 24), (1, 48, 20, 24), (3, 48, 8, 20, 24), (3, 48, 20, 24)])
+def test_other_form_of_the_normalisation_gives_the_same_values(shape):
+    torch.manual_seed(0)
+    norm, x = torch.nn.GroupNorm(16, 48), torch.randn(shape) * 3 + 2
+    torch.nn.init.normal_(norm.weight)
+    torch.nn.init.normal_(norm.bias)
+    with torch.no_grad(), v5.other_forms():
+        other = norm(x)
+    assert torch.nn.GroupNorm.forward is not v5.norm_by_channel
+    assert (other - norm(x)).abs().max() < 1e-4
+
+
+def test_other_form_of_the_depth_pooling_gives_the_same_values():
+    from reader_v5.network import DepthPool
+
+    torch.manual_seed(0)
+    pool, x = DepthPool(48), torch.randn(1, 48, 8, 20, 24)
+    with torch.no_grad(), v5.other_forms():
+        other = pool(x)
+    assert DepthPool.forward is not v5.pool_by_channel
+    with torch.no_grad():
+        assert (other - pool(x)).abs().max() < 1e-4
+
+
 def test_exact_mode_equals_the_author_and_leaves_no_state(setup):
     folder, arguments = setup
     v5.main(["--mode", "exact", "--threads", "2", *arguments("exact.png")])
@@ -84,7 +108,7 @@ def test_fast_mode_is_int8_and_close(setup):
     with pytest.raises(SystemExit, match="exact"):
         v5.main(["--mode", "fast", *arguments("fast.png")])
     assert not (folder / "fast.png.partial").exists()
-    graph = next(cache_dir().glob("*_128_fp32_v1.xml"))
+    graph = next(cache_dir().glob("*_128_fp32_*.xml"))
     tiles = [infer.normalise(np.random.default_rng(i).integers(1, 255, (21, 128, 128), np.uint8))[None, None] for i in range(4)]
     (folder / f"{graph.name.split('_')[0]}.json").write_text(json.dumps(collect_ranges(ov.Core().read_model(graph), tiles)))
     v5.main(["--mode", "fast", "--threads", "2", *arguments("fast.png")])

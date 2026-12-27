@@ -17,6 +17,7 @@ import os
 import re
 import sys
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager
 from multiprocessing import get_context
 from pathlib import Path
 
@@ -45,18 +46,82 @@ def focus_along_depth(self, x):
     return torch.gather(x, 2, index) * (1 - share) + torch.gather(x, 2, index + 1) * share, offset, side
 
 
+def norm_by_channel(self, x):
+    """torch's GroupNorm.forward from the mean and the square sum of each channel.
+
+    OpenVINO runs convolutions with the channels in the last place of the memory, but its own GroupNorm wants them in the first place. The copies between the
+    two orders took almost half of the time of the INT8 network. This form works in both orders. The layers in depth are joined last: OpenVINO splits the mean of a
+    whole channel between threads only by blocks of 16 channels, so a layer with 16 channels would use one thread.
+
+    For input with 4 or 5 dimensions, with weight and bias. Do not use it if the mean of a group is much larger than its spread (100 times or more): the
+    variance is a difference of two means here, so the rounding error grows and the result can become NaN.
+    """
+    import torch
+
+    count, channels, area = x.shape[0], x.shape[1], x.shape[-2] * x.shape[-1]
+    one = [1] * (x.ndim - 2)
+
+    def group(value):  # mean over the channels and depth layers of a group, given back to each of its channels
+        value = value.reshape(count, self.num_groups, -1).mean(2, keepdim=True)
+        return value.expand(count, self.num_groups, channels // self.num_groups).reshape(count, channels, *one)
+
+    mean = group(x.mean((-2, -1)))
+    variance = group(torch.linalg.vector_norm(x, dim=(-2, -1)) ** 2 / area) - mean**2
+    scale = self.weight.view(1, channels, *one) / torch.sqrt(variance + self.eps)
+    return x * scale + (self.bias.view(1, channels, *one) - mean * scale)
+
+
+def pool_by_channel(self, x):
+    """The author's DepthPool.forward without its 6D view and without joining depth coordinates to x: these two also need the other memory order.
+
+    The coordinates are the same at each place of the sheet, so their part of the first convolution is one constant for each layer and filter.
+    """
+    import torch
+    import torch.nn.functional as F
+
+    channels, depth = x.shape[1:3]
+    z = torch.linspace(-1, 1, depth).view(1, 1, depth, 1, 1)
+    first, *rest = self.attn_conv
+    a = F.conv3d(x, first.weight[:, :channels], padding=first.padding) + F.conv3d(torch.cat([z, z * z], 1), first.weight[:, channels:], padding=first.padding)
+    for layer in rest:
+        a = layer(a)
+    a = torch.softmax(a, dim=2)
+    picked = torch.cat([(part * a[:, k : k + 1]).sum(2) for k, part in enumerate(x.chunk(self.heads, 1))], 1)
+    out = self.proj(torch.cat([picked, x.amax(2)], 1))
+    m = (a * z).sum(2)
+    v = (a * (z - m.unsqueeze(2)) ** 2).sum(2)
+    r = (m - F.avg_pool2d(m, 5, 1, 2)).abs()
+    dx = F.pad(m[..., 1:] - m[..., :-1], (0, 1, 0, 0))
+    dy = F.pad(m[:, :, 1:] - m[:, :, :-1], (0, 0, 0, 1))
+    return out + self.stats(torch.cat([m, v, r, torch.sqrt(dx * dx + dy * dy + 1e-6)], 1))
+
+
+@contextmanager
+def other_forms():
+    """Inside this block three layers calculate the same values in a form that suits OpenVINO."""
+
+    from reader_v5.network import AutoFocus, DepthPool
+    from torch.nn import GroupNorm
+
+    changes = {AutoFocus: focus_along_depth, DepthPool: pool_by_channel, GroupNorm: norm_by_channel}
+    originals = {layer: layer.forward for layer in changes}
+    try:
+        for layer, forward in changes.items():
+            layer.forward = forward
+        yield
+    finally:
+        for layer, forward in originals.items():
+            layer.forward = forward
+
+
 def convert(checkpoint: Path, target: Path, tile: int) -> None:
     import openvino as ov
     import torch
-    from reader_v5.network import LAYERS, AutoFocus, load_reader
+    from reader_v5.network import LAYERS, load_reader
 
-    model, original = load_reader(checkpoint, "cpu"), AutoFocus.forward
-    AutoFocus.forward = focus_along_depth
-    try:
-        with torch.no_grad():
-            program = torch.export.export(model, (torch.zeros(1, 1, LAYERS, tile, tile),), strict=False)
-    finally:
-        AutoFocus.forward = original
+    model = load_reader(checkpoint, "cpu")
+    with torch.no_grad(), other_forms():
+        program = torch.export.export(model, (torch.zeros(1, 1, LAYERS, tile, tile),), strict=False)
     graph = ov.convert_model(program)
     graph.reshape([1, 1, LAYERS, tile, tile])
     save(graph, target)

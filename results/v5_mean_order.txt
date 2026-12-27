@@ -1,0 +1,19 @@
+Reader V5 INT8, one tile, wall time in s, 4 threads, 8 rounds, median and minimum of 8 repeats in each run.
+between = version in between (mean of a whole channel), today = mean of each layer in depth first.
+
+between 4 threads median 1.533 min 1.506
+today 4 threads median 1.396 min 1.371
+between 4 threads median 1.513 min 1.481
+today 4 threads median 1.410 min 1.364
+between 4 threads median 1.522 min 1.498
+today 4 threads median 1.361 min 1.334
+between 4 threads median 1.512 min 1.498
+today 4 threads median 1.382 min 1.359
+between 4 threads median 1.687 min 1.546
+today 4 threads median 1.513 min 1.379
+between 4 threads median 1.544 min 1.517
+today 4 threads median 1.432 min 1.360
+between 4 threads median 1.477 min 1.462
+today 4 threads median 1.420 min 1.370
+between 4 threads median 1.577 min 1.535
+today 4 threads median 1.453 min 1.426

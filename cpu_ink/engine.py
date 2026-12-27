@@ -27,7 +27,7 @@ def cache_dir() -> Path:
 
 def graph_path(name: str) -> Path:
     """Place of a converted FP32 network. Raise the number when `convert` here or in reader_v5.py changes, so that no old file is used."""
-    return cache_dir() / f"{name}_fp32_v1.xml"
+    return cache_dir() / f"{name}_fp32_v2.xml"
 
 
 def ranges_path(key: str) -> Path | None:

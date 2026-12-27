@@ -1,0 +1,30 @@
+{
+ "released version, AVX512 + VNNI": {
+  "other": 0.475,
+  "copies between memory orders": 3.813,
+  "FP32 convolutions": 0.469,
+  "normalisation, activations, sums": 1.526,
+  "INT8 convolutions": 1.844
+ },
+ "this version, AVX512 + VNNI": {
+  "other": 0.461,
+  "copies between memory orders": 0.337,
+  "FP32 convolutions": 0.445,
+  "normalisation, activations, sums": 2.13,
+  "INT8 convolutions": 1.85
+ },
+ "released version, AVX2 + VNNI": {
+  "other": 0.494,
+  "copies between memory orders": 3.93,
+  "FP32 convolutions": 0.527,
+  "normalisation, activations, sums": 1.881,
+  "INT8 convolutions": 4.232
+ },
+ "this version, AVX2 + VNNI": {
+  "other": 0.525,
+  "copies between memory orders": 0.359,
+  "FP32 convolutions": 0.556,
+  "normalisation, activations, sums": 2.835,
+  "INT8 convolutions": 4.477
+ }
+}
