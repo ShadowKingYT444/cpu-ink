@@ -88,13 +88,17 @@ This is the author's own command line; only the network runs in another engine.
 - ink_9um, Argus V3, your own model, a patch for villa's program: `DETAILS.md`, section 5.
 - Tests: `pip install pytest`, `python -m pytest tests` (some are skipped without villa's package).
 
+**An example.** We read 11 sheets (37 cm²) of PHercMANBp that had no ink map in the data browser. No letter is read. A test on the back of the papyrus showed that models which agree do not prove ink:
+`DETAILS.md`, section 9.
+
 **How it works.** Convolutions run in INT8 (98.7% of the multiplications of Reader V5), except those that read raw CT or depth-pooled features or give the output. The value ranges come from 64
 unlabelled CT tiles.
 
 ## The four questions
 
 1. **Which scroll data?** Tests: PHerc0841, 1447, 0306B, 0846B; ink_9um also 0009B, 0500P2. Ranges, without labels: PHerc0139, 0343P, 0009B, 1667, Paris 4.
-2. **How does it increase the probability that somebody reads the scrolls?** It does not find more ink. People without a GPU can check more papyrus.
+2. **How does it increase the probability that somebody reads the scrolls?** It does not find more ink. People without a GPU can check more papyrus, for example sheets that
+   have no ink map yet (`DETAILS.md`, section 9).
 3. **What does it enable that was not possible before?** Reader V5 already ran on a CPU, but slowly. New: an INT8 version of it for a normal processor, tested on labels, and a run that continues
    inside one sheet.
 4. **What evidence?** The tables above, the rules and their history (`RULES.md`; times from our own log), `DETAILS.md`, and raw numbers in `results/`.

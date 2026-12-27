@@ -1,6 +1,6 @@
 # Details
 
-The rules and the history are in `RULES.md`, the raw numbers in `results/` (list in section 9). Everything was measured on one cloud machine: Intel Xeon 2.80 GHz with AVX512 and VNNI, 4 cores,
+The rules and the history are in `RULES.md`, the raw numbers in `results/` (list in section 10). Everything was measured on one cloud machine: Intel Xeon 2.80 GHz with AVX512 and VNNI, 4 cores,
 16 GB of memory, Python 3.14, torch 2.16.0, OpenVINO 2026.5.1.
 
 ## 1. Whole command, quiet machine
@@ -248,7 +248,51 @@ As their README pages said on 26 December 2026:
 
 What is new here: an INT8 version of Reader V5 for a normal processor, tested on labels of four scrolls, and a run that continues inside one sheet.
 
-## 9. The files in results/
+## 9. An example: a scroll piece without a public ink map
+
+PHercMANBp is a flat piece with a stack of about nine sheets. The open data has 11 flat segments of it (37 cm²), but on 26 December 2026 the data browser showed no ink map for them. We read all 11 with
+cpu-ink on a processor, from the scan with 2.4 µm voxels (level 2, so 9.6 µm for one pixel). With 4 threads and the scan read online, one map took 6 minutes for sheet w0 (3.9 cm²), 12 minutes for w1
+(4.6 cm²) and 20 minutes for w2 (11.5 cm²), one run each.
+
+![Reader V5 maps of 11 sheets of PHercMANBp](figures/manbp_maps.png)
+
+**We read no letter, and we do not say that these marks are ink.** Some marks look like strokes of 2 to 4 mm. We tested if this can be trusted. First we compared maps of the front, and the result looked good:
+Reader V5 gives almost the same map from a second scan of the piece (1.1 µm voxels, level 3), and Argus V3 finds a part of the same marks. Then we did the same on the back of the sheets. "Front" is the
+layer order that Reader V5 chooses, "back" is the other order. No text is expected on the back. We wrote the rule before we saw these numbers: if models agree on the back as well as on the front
+(difference below 0.15), their agreement is no evidence for ink.
+
+| pair of maps, 11 sheets | front: median correlation | back: median correlation |
+|---|---|---|
+| Argus V3, scan 1 and scan 2 | 0.93 | 0.88 |
+| ink_9um, scan 1 and scan 2 | 0.80 | 0.76 |
+| Argus V3 and ink_9um, scan 1 | 0.43 | 0.43 |
+| Argus V3 and ink_9um, scan 2 | 0.47 | 0.45 |
+
+So **two scans or two models that agree do not show ink**: they agree almost as well on the back. They follow real structure of the papyrus. The second question is how much each side is marked. For Reader V5 we made
+the back of three sheets:
+
+| sheet, scan 1 | front, above 0.5 | back, above 0.5 | correlation with Argus V3, front | back |
+|---|---|---|---|---|
+| w1 | 16.5% | 2.5% | 0.77 | 0.71 |
+| w0 | 13.4% | 0.3% | 0.73 | 0.37 |
+| w2 | 4.5% | 4.4% | 0.59 | 0.74 |
+
+On w0 and w1 the front has many more marks. Ink can cause this, but also the different fibres of the two sides. The program also chooses the front by its own score on a few tiles, so more marks there
+are partly expected. On w2, the largest sheet, both sides are marked equally. A person who reads papyri must look at these maps before anybody calls a mark a letter.
+
+- Correlation: Pearson, on logits, smoothed with 0.15 mm, without 0.6 mm at each edge. When one front map of Reader V5 is moved by 3, 5 and 7 mm in 8 directions, its largest correlation with the second scan is 0.12 to
+  0.21 on the seven sheets with more than 1.5 cm².
+- We found the points of the second scan with the matrix of the open data catalogue.
+- The team's 2 µm model (PyTorch model, OpenVINO in FP32) was also run on w1: correlation 0.51 with Reader V5 on the front. We stopped it after this sheet, because the test above shows that this does not answer the question.
+- Raw numbers: `results/manbp.jsonl`. The same for one sheet:
+
+```bash
+U=https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHercMANBp
+python experiments/obj_to_tifxyz.py $U/segments/20251218211706-w3_20251218211706689/mesh/intermediate/20251218211706-w3_20251218211706689_flattened.obj w3
+python -m cpu_ink.reader_v5 read-tifxyz --tifxyz w3 --zarr $U/volumes/20251216152116-2.399um-0.2m-78keV-masked.zarr --level 2 --direction reverse --ckpt reader-v5.pt --out w3.png
+```
+
+## 10. The files in results/
 
 | file | what it holds |
 |---|---|
@@ -265,6 +309,7 @@ What is new here: an INT8 version of Reader V5 for a normal processor, tested on
 | `labels_ink9_argus.jsonl` | label scores of the smaller models, one line for each version (`tag`) and window (`seg`). `rev` = 1: layers in reverse order, `fp80` = share of blank papyrus called ink at 80% recall |
 | `pinning_villa.jsonl` | the same question for the OpenVINO backend of villa PR #2453 (`experiments/pinning_villa.py`) |
 | `quick_start.jsonl` | section 7 |
+| `manbp.jsonl` | section 9. `largest_moved` = largest correlation after one map was moved (`moves` = number of moves that were possible), `value_without_ct_brightness` = partial correlation |
 
 Tags in `labels_ink9_argus.jsonl`: `fp32` = ink_9um seed 42, `s43` = seed 43, `zshift` = seed 42 with the layers moved by one, `int8d` = the INT8 version of this package, `int8c` = the first version, `int8`,
 `int8nohead`, `int8q` = older tries, `_256` = tiles of 256 px, `_s96` = a new tile every 96 px instead of 64, `argus` and `argus_int8d` = Argus V3 in FP32 and INT8.

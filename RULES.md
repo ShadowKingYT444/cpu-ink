@@ -240,3 +240,13 @@ Result of the new table (39 runs: 31 quiet, 8 busy; all rows are in `results/v5_
   (1.74 to 1.76). First line of the README: 1.7 to 2 times. With 2 threads and 1 thread, `torch4` was not a part of this table, as the rule says.
 - For 4 threads this is a little lower than in the first table (1.96x), for 2 threads higher (1.61x before), for 1 thread lower (1.93x before).
 - Busy machine: 2.10x with 2 threads and 3.90x with 4 threads. As the rule says, these numbers are not used for the first line.
+
+## PHercMANBp (DETAILS.md, section 9)
+
+The rule for the back of the sheets, written on 27 December at 01:35 UTC, after the front maps and before any number of the back:
+
+> The back of the sheet ("forward") should have no text. Compare on the back the same pairs as on the front: Argus scan 1 / scan 2, ink_9um scan 1 / scan 2, Argus / ink_9um in one scan, and V5 / Argus where V5
+> "forward" exists. 1. If the agreement between MODELS on the back is as high as on the front (difference below 0.15 in the median of the sheets), the agreement of the models is NOT evidence for ink, and the text
+> must say so. 2. Also report the strength: the share of the sheet above probability 0.5 for front and back.
+
+Result: the difference is 0.00 and 0.02 for the two pairs of models on all 11 sheets, so the agreement is not evidence for ink.
