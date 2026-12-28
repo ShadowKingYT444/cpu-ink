@@ -135,5 +135,5 @@ This is the author's own command line; only the network runs in another engine.
 - villa PR #2453 (OpenVINO backend) and #2452: divyadityabhardwaj. Argus V3: ruiconte (MIT). ink_9um: Vesuvius Challenge team.
 - Test pages and published Reader V5 maps: AndreasHad, KALAMOS. Labels: Youssef Nader (1447), Jeff Chen (0306B, 0846B, MIT); for PHerc0841 the ink map of a finer scan, not drawn by hand. The
   rest is CC BY-NC 4.0.
-- CT: Vesuvius Challenge open data, CC BY-NC 4.0; the figures have the same licence. Our code is MIT (`LICENSE`).
+- CT: Vesuvius Challenge open data, CC BY-NC 4.0; the figures have the same licence. Our code is MIT ([LICENSE](LICENSE); parts of other people: [NOTICE.md](NOTICE.md)).
 - This work was made with the help of AI.
