@@ -1,139 +1,162 @@
-# cpu-ink: Reader V5 without a graphics card, 2 to 2.3 times faster
+# cpu-ink
 
-[Reader V5](https://github.com/DomRusso2/reader-v5) by Domenico Russo is one of the strongest public ink models for 8 to 9 µm scans. cpu-ink runs it on a processor:
-**2 to 2.3 times faster with 1 to 4 threads than the best PyTorch settings that we found, without more memory**. We measured this on a cloud processor. On four scrolls that the model never saw, the
-accuracy stays within limits that we fixed before the test.
+Use [Reader V5](https://github.com/DomRusso2/reader-v5) to find likely ink on Herculaneum papyrus without a GPU. Give it a surface mesh and a CT scan, or a stack of layers you've already rendered. If a run stops halfway through a sheet, you can pick up where it left off.
 
-One command goes from a mesh and an online scan to an ink map. After a stop, it continues inside the sheet.
+[Quick start](#quick-start) · [Your own data](#your-own-data) · [Benchmarks](#speed-and-memory) · [Accuracy](#accuracy) · [How it works](#how-it-works)
 
-![Reader V5 maps](figures/v5_maps.png)
+<p align="center">
+  <img src="figures/example_letters.png" width="420" alt="Two bright Greek letter shapes on a dark ink map from PHerc. 1447">
+  <br>
+  <em>PHerc. 1447, sheet w058. The example below covers just 5.5 × 9.7 mm.</em>
+</p>
 
-## Speed and memory
+On a cloud Xeon with four threads, a [test page from PHerc. 846B](#speed-and-memory) took **55 seconds in PyTorch and 28 seconds in cpu-ink**. Across one, two and four threads, the speedup was **2.0–2.3×**. On 33 test pages from four scrolls, average precision changed by −0.0003.
 
-Time of the whole command for one test page (0.63 cm², 15 tiles of 384 x 384 px, already on the disk), median (range), on a quiet cloud machine with 4 cores:
+## Quick start
 
-| threads | PyTorch, 1 tile at a time | PyTorch, 4 tiles at a time | cpu-ink, INT8 | faster than the better PyTorch |
-|---|---|---|---|---|
-| 4 | 55 s (53 to 75) | 59 s (54 to 86) | **28 s** (27 to 29) | **2.0x** |
-| 2 | 102 s (98 to 106) | 107 s (96 to 116) | **44 s** (44 to 45) | **2.3x** |
-| 1 | 190 s (185 to 215) | 205 s (202 to 209) | **82 s** (82 to 82) | **2.3x** |
-| memory | 2.3 GB | 6.9 GB | **1.9 GB** | |
-
-- PyTorch: all 4 to 8 runs of that day. cpu-ink: the runs of the last table, 3 for each number (2 with 1 thread). In that last table alone the gain was 2.3 to 2.5x, because PyTorch was slower there (`DETAILS.md`, section 1).
-- PyTorch has the memory setting of villa PR #2452 here, which makes it faster. The author's command as it is needs 81 s with 4 threads, and 6.3 GB.
-- The processor is an Intel Xeon with the instructions AVX512 and VNNI. It also has AMX, for new servers only. We turned AMX off for this table. With AMX and 4 threads: 61 → 24 s, 2.6x (PyTorch in FP32; bfloat16 was not tested).
-- A larger page (2.1 cm², 49 tiles, 4 threads): 192 → 82 s, 2.3x.
-- With two other busy programs on the 4 cores and 2 threads: 103 → 45 s, 2.3x (against 1 tile at a time).
-- **On a laptop** (Intel Core i7-12650H, no AVX512) the first version ran single tiles 2.0x faster than PyTorch with 4 threads. On the cloud machine using this laptop's instructions (AVX2 + VNNI), the current version ran one tile about 1.3 times faster than the first version with 1 thread. The [laptop example](results/laptop_quick_start.json) below measures a full run of the current version without a PyTorch comparison.
-- **The gain depends on the processor.** Our first version was 1.9 to 2.0 times faster than PyTorch on an older cloud machine (2 and 4 threads), but only 1.5 to 1.8 times on this one, where PyTorch itself is much faster.
-- Not in these times: the download of the scan, the sampling along the mesh, the conversion of the weights at the first start, and the search for the layer order (is the front of the sheet the first or the last layer?).
-
-## Where the time was lost
-
-![Time of one tile, before and now](figures/v5_profile.png)
-
-Two steps make cpu-ink fast:
-
-1. **INT8 convolutions**: 8-bit numbers in place of 32-bit ones (FP32), for 97.6% of the multiplications of Reader V5. The value ranges come from 64 unlabelled CT tiles. Layers that read raw CT or depth-pooled features, look along the
-   depth, or give the output stay in FP32.
-2. **No copies between memory orders.** In our first version, OpenVINO spent almost half of the time on copies (about a third with AVX2): its convolutions want the channels in the last place of the memory, its GroupNorm wants
-   them in the first place. We calculate the same GroupNorm and depth pooling in another form that needs no copies. This helps FP32 too, and the FP32 map stays the same (at most 1 of 255 grey levels).
-
-Other networks with GroupNorm can use the same form: function `norm_by_channel` in `cpu_ink/reader_v5.py`. Test it first: if the mean of a group is much larger than its spread, the rounding error becomes large.
-
-## Accuracy
-
-Rule for Reader V5, written first: mean change of average precision (AP) at least -0.005, no scroll below -0.01, blank papyrus called ink at most +0.5 points: **passed.**
-
-| scroll | pages | AP: FP32 → INT8 | AUC | blank called ink at 80% recall |
-|---|---|---|---|---|
-| PHerc0841 | 12 | 0.773 → 0.772 (-0.0010) | 0.898 → 0.898 | 16.3% → 16.4% |
-| PHerc1447 | 2 | 0.717 → 0.714 (-0.0025) | 0.841 → 0.839 | 30.1% → 30.5% |
-| PHerc0306B | 14 | 0.372 → 0.372 (+0.0004) | 0.798 → 0.797 | 41.5% → 41.7% |
-| PHerc0846B | 5 | 0.634 → 0.636 (+0.0018) | 0.898 → 0.898 | 15.4% → 15.3% |
-| **mean** | 33 | **-0.0003** (95% interval -0.0017 to +0.0019) | -0.0006 | **+0.13 points** |
-
-- FP32 is the published Reader V5 map of the KALAMOS test pages. INT8 maps are within our limits, not identical: single pixels differ by up to 38 of 255 grey levels, pages by at most 2 on
-  average.
-- PHerc1447 has a very small loss (95% interval -0.0042 to -0.0008). Single pages move from -0.019 to +0.020 AP.
-- The intervals are too narrow: the 33 pages come from only 8 sheets.
-- We made the same test for each of three versions of the network. All three passed, with -0.0004, -0.0006 and -0.0003. We chose nothing by these results (`RULES.md`, rule 7).
-- Our plan named the layer order "forward"; a check without labels, before the first INT8 map, showed "reverse".
-
-The same recipe for two smaller models:
-
-| model | test | mean AP | worst window |
-|---|---|---|---|
-| Argus V3 | 9 windows, PHerc0841 and 1447 | -0.0004 (-0.0018 to +0.0009) | -0.0024 |
-| ink_9um | 6 windows, PHerc1447 | +0.0006 (-0.0021 to +0.0032) | -0.0027 |
-| ink_9um | 5 older windows, PHerc0841, 0009B, 0500P2, seen before | **-0.0039** (-0.0074 to -0.0005) | -0.0077 |
-
-**A failed first version** lost 0.0044 AP on the five older windows, and 0.0052 if two windows of one sheet count once; our limit was 0.005. We improved the recipe with unlabelled CT after we had
-seen those results, so the test was on a new scroll. On the older windows the new version is only a little better: a small real loss stays.
-
-## Use it
+You'll need **Python 3.11+** and an internet connection. These Linux commands install the CPU build of PyTorch, OpenVINO and Reader V5 in a fresh environment.
 
 ```bash
-# Python 3.11 or newer; start everything in the folder cpu-ink
-git clone https://github.com/ShadowKingYT444/cpu-ink && cd cpu-ink
-pip install torch --index-url https://download.pytorch.org/whl/cpu   # without the GPU parts
-pip install openvino
-git clone https://github.com/DomRusso2/reader-v5 && pip install ./reader-v5 huggingface_hub
+git clone https://github.com/ShadowKingYT444/cpu-ink
+cd cpu-ink
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+python -m pip install openvino
+git clone https://github.com/DomRusso2/reader-v5
+python -m pip install ./reader-v5 huggingface_hub
 hf download domenicor046/reader-v5 reader-v5.pt --local-dir .
+```
 
-# try it: cuts a small public piece of PHerc. 1447 and prints the command that reads it
+Cut a small patch from the public mesh, then read the scan online. Open **`letters.png`** to check for the two letters pictured above.
+
+```bash
 python examples/get_letters.py
-python -m cpu_ink.reader_v5 read-tifxyz --tifxyz example_letters --ckpt reader-v5.pt --out letters.png \
+python -m cpu_ink.reader_v5 read-tifxyz \
+  --tifxyz example_letters --ckpt reader-v5.pt --out letters.png \
   --zarr https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc1447/volumes/20250521151220-8.640um-1.2m-116keV-masked.zarr
 ```
 
-This is the result, `letters.png` (5.5 x 9.7 mm). With 4 threads on a busy cloud machine it took 2 minutes at the first start, 80 seconds after that, and 2.6 GB:
+The first run converts the weights and caches them. On a [busy cloud machine](DETAILS.md#7-the-quick-start-in-an-empty-folder) the example took about two minutes the first time and 80 seconds on repeat runs, with 2.6 GB of peak memory.
 
-<img src="figures/example_letters.png" width="420" alt="Two large Greek letters in the ink map">
+On 27 December 2026, Codex ran the same example on a Linux laptop with an Intel Core i7-12650H limited to four logical CPUs. The [full first run](results/laptop_quick_start.json) took **73.10 seconds**. Reader V5 printed 46 seconds because its own timer starts after it samples the scan.
 
-**Laptop check, 27 December 2026.** Codex ran the command above on Linux with an Intel Core i7-12650H limited to four logical CPUs. The first run took **73.10 s** including online sampling and model conversion. Reader V5 printed 46 s because its timer starts after sampling. The output showed the same two large Greek letter shapes as the example. [Commands and image comparison](results/laptop_quick_start.json)
+## Your own data
 
-Your own data, from a mesh or from a rendered surface volume:
+For a **surface mesh**, point `--tifxyz` at the mesh directory and `--zarr` at the matching scan. A local path or a URL works.
 
 ```bash
-python -m cpu_ink.reader_v5 read-tifxyz --tifxyz my_segment/ --zarr https://.../scan.zarr --ckpt reader-v5.pt --out ink.png
-python -m cpu_ink.reader_v5 read-sv --sv segment.zarr --ckpt reader-v5.pt --out ink.png --threads 2   # default: all cores
+python -m cpu_ink.reader_v5 read-tifxyz --tifxyz my_segment/ \
+  --zarr scan.zarr --ckpt reader-v5.pt --out ink.png
 ```
 
-This is the author's own command line; only the network runs in another engine.
+For a **rendered surface volume**, use `read-sv` instead.
 
-- `--mode exact` is FP32: at most 1 of 255 grey levels from the author's program, 1.1 to 1.2 times faster than a well-set PyTorch.
-- **Resume:** after `kill -9` on a real sheet, the same command gave the same file, byte for byte (first version; `tests/test_reader_v5.py` checks the same for the version of today).
-- ink_9um, Argus V3, your own model, a patch for villa's program: `DETAILS.md`, section 5.
-- Tests: `pip install pytest`, `python -m pytest tests` (some are skipped without villa's package).
+```bash
+python -m cpu_ink.reader_v5 read-sv --sv segment.zarr \
+  --ckpt reader-v5.pt --out ink.png --threads 2
+```
 
-**An example.** We read 11 sheets (37 cm²) of PHercMANBp that had no ink map in the data browser. No letter is read. A test on the back of the papyrus showed that models which agree do not prove ink:
-`DETAILS.md`, section 9.
+| Task | How |
+|---|---|
+| Resume after an interruption | Rerun the same command. Keep the `.partial` folder next to your output. |
+| Start over | Add `--restart` to discard saved tiles. |
+| Leave CPU time for other work | Set `--threads 2`. By default the reader uses all available cores. |
+| Compare with the original Reader V5 | Use `--mode exact` for 32-bit inference. In our checks it differed by at most one grey level out of 255. |
 
-## The four questions
+**Keep the default 50% tile overlap.** Reducing it saved time but cost 0.016–0.034 average precision on unseen scrolls in the [first round of tests](DETAILS.md#3-accuracy-of-reader-v5). That loss was easy to miss on familiar scrolls.
 
-1. **Which scroll data?** Tests: PHerc0841, 1447, 0306B, 0846B; ink_9um also 0009B, 0500P2. Ranges, without labels: PHerc0139, 0343P, 0009B, 1667, Paris 4.
-2. **How does it increase the probability that somebody reads the scrolls?** It does not find more ink. People without a GPU can check more papyrus, for example sheets that
-   have no ink map yet (`DETAILS.md`, section 9).
-3. **What does it enable that was not possible before?** Reader V5 already ran on a CPU, but slowly. New: an INT8 version of it for a normal processor, tested on labels, and a run that continues
-   inside one sheet.
-4. **What evidence?** The tables above, the rules and their history (`RULES.md`; times from our own log), `DETAILS.md`, and raw numbers in `results/`.
+For other models, see [ink_9um, Argus V3 and the Villa patch](DETAILS.md#5-ink_9um-and-argus-v3).
 
-## Limits
+## Speed and memory
 
-- **Do not lower `--overlap`.** Fewer tiles would save half of the time, but on the four unseen scrolls it lost 0.016 to 0.034 AP (first version). On scrolls that the model knows, the loss was much smaller, so it is easy to miss (`DETAILS.md`, section 3).
-- The full-command speed comparison with PyTorch covers one cloud processor. The laptop example gives a single runtime. AMD, Windows and Apple chips remain untested.
-- Without VNNI the INT8 map differs slightly; that map was not tested on labels.
+We timed a 0.63 cm² page of PHerc. 846B, split into 15 tiles of 384 × 384 pixels. The page was already on disk, the weights were converted and the layer order was known. These timings exclude downloads and sampling along the mesh.
 
-## Earlier work and credits
+| CPU threads | PyTorch, batch of 1 | PyTorch, batch of 4 | cpu-ink, INT8 | Speedup |
+|---:|---:|---:|---:|---:|
+| 4 | 55 s | 59 s | **28 s** | **2.0×** |
+| 2 | 102 s | 107 s | **44 s** | **2.3×** |
+| 1 | 190 s | 205 s | **82 s** | **2.3×** |
+| Peak memory | 2.3 GB | 6.9 GB | **1.9 GB** | |
 
-- Reader V5: Domenico Russo (code MIT, weights CC BY-NC 4.0). Before us, [reader-v5-fast](https://github.com/Ammar-S-Malik/reader-v5-fast) (Ammar-S-Malik) made it faster on NVIDIA GPUs, and
-  [sheetstream](https://github.com/ricardokraft11/sheetstream) (ricardokraft11) made its download much smaller and can continue a sweep over many sheets.
-  [vesuvius-cpu-reader](https://github.com/jamiejmann/vesuvius-cpu-reader) (jamiejmann) runs Reader V3 on a processor.
-- [vesuvius-lite](https://github.com/archie-fox/vesuvius-lite) (archie-fox) had INT8 versions of eight other public ink models, with label tests, before us. It first used our kind of INT8 (static),
-  found many false positives on PHerc0841, and changed to another kind; villa PR #2453 tried INT8 and dropped it. We did not see this fault in our version: `DETAILS.md`, section 8.
-- villa PR #2453 (OpenVINO backend) and #2452: divyadityabhardwaj. Argus V3: ruiconte (MIT). ink_9um: Vesuvius Challenge team.
-- Test pages and published Reader V5 maps: AndreasHad, KALAMOS. Labels: Youssef Nader (1447), Jeff Chen (0306B, 0846B, MIT); for PHerc0841 the ink map of a finer scan, not drawn by hand. The
-  rest is CC BY-NC 4.0.
-- CT: Vesuvius Challenge open data, CC BY-NC 4.0; the figures have the same licence. Our code is MIT ([LICENSE](LICENSE); parts of other people: [NOTICE.md](NOTICE.md)).
-- This work was made with the help of AI.
+Each time is a median. We compared against the faster PyTorch batch size at each thread count. The test machine was an Intel Xeon with AVX-512 and VNNI, with AMX disabled.
+
+<details>
+<summary>How we chose the baseline and what changed on other hardware</summary>
+
+PyTorch used the memory setting from [Villa PR #2452](https://github.com/ScrollPrize/villa/pull/2452). Its timings varied across runs, so we included all 4–8 runs per setting from that day. For the current INT8 model we had three runs each at four and two threads, and two at one thread. Using only the final round of PyTorch timings would give a larger speedup of 2.3–2.5×.
+
+| Threads | PyTorch, batch of 1 | PyTorch, batch of 4 | cpu-ink, INT8 |
+|---:|---:|---:|---:|
+| 4 | 53–75 s | 54–86 s | 27–29 s |
+| 2 | 98–106 s | 96–116 s | 44–45 s |
+| 1 | 185–215 s | 202–209 s | 81.8–82.3 s |
+
+A larger page of 49 tiles took 192 s in PyTorch and 82 s in cpu-ink with four threads. With two other programs keeping the CPU busy, the smaller page took 103 s and 45 s respectively with two threads.
+
+The whole-page comparison covers one cloud CPU. On the laptop we compared the **first version** with PyTorch on single tiles and measured a 2.0× speedup with four threads. The laptop quick start above measures the current version on its own. We haven't tested AMD, Apple silicon or Windows. CPUs without VNNI produce slightly different INT8 maps that we haven't scored against labels.
+
+[Full benchmark tables](DETAILS.md#1-whole-command-quiet-machine) · [Busy machine](DETAILS.md#2-busy-machine) · [Raw timings](results/v5_wall.jsonl) · [Earlier PyTorch runs](results/v5_wall_superseded.jsonl)
+
+</details>
+
+## Accuracy
+
+The third and fourth columns show the published Reader V5 map and the CPU result side by side. The last column shows where their ink scores differ.
+
+![Four scroll samples showing the CT layer, label, published Reader V5 map, cpu-ink map and difference between the maps.](figures/v5_maps.png)
+
+We compared the 8-bit maps with the published 32-bit maps on 33 KALAMOS pages from four scrolls Reader V5 hadn't seen during training. Average precision (AP) measures how well the model ranks ink above background. The last column shows how often it flagged blank papyrus as ink while finding 80% of the labelled ink.
+
+| Scroll | Pages | AP, 32-bit | AP, 8-bit | Change in AP | False positives, 32-bit → 8-bit |
+|---|---:|---:|---:|---:|---:|
+| PHerc. 841 | 12 | 0.773 | 0.772 | −0.0010 | 16.3% → 16.4% |
+| PHerc. 1447 | 2 | 0.717 | 0.714 | −0.0025 | 30.1% → 30.5% |
+| PHerc. 306B | 14 | 0.372 | 0.372 | +0.0004 | 41.5% → 41.7% |
+| PHerc. 846B | 5 | 0.634 | 0.636 | +0.0018 | 15.4% → 15.3% |
+
+Giving each scroll equal weight, **mean AP changed by −0.0003** and the false positive rate rose by **0.13 percentage points**. Both passed our [predefined checks](RULES.md). We allowed a drop of 0.005 AP on average, a drop of 0.01 on any one scroll and a rise of 0.5 percentage points in false positives.
+
+The maps still differ at individual pixels. The biggest difference was 38 grey levels out of 255, though the mean difference on any page was at most two. The 95% interval for the mean AP change (−0.0017 to +0.0019) is likely too narrow because the 33 pages came from only eight sheets.
+
+[Per-page scores and AUC](results/v5_score.json) · [Pixel differences](results/grey_levels.jsonl) · [Test method](DETAILS.md#3-accuracy-of-reader-v5)
+
+<details>
+<summary>Earlier versions, smaller models and a failed test</summary>
+
+Before generating the first INT8 map, a check without labels showed that the test pages needed the reverse layer order. All three versions passed the same accuracy checks. Their mean AP changes were −0.0004, −0.0006 and −0.0003. We didn't use these scores to pick a version.
+
+| Model | Test set | Mean AP change | Worst window |
+|---|---|---:|---:|
+| Argus V3 | 9 windows from PHerc. 841 and 1447 | −0.0004 | −0.0024 |
+| ink_9um | 6 windows from PHerc. 1447 | +0.0006 | −0.0027 |
+| ink_9um | 5 earlier windows from PHerc. 841, 9B and 500P2 | −0.0039 | −0.0077 |
+
+On those five earlier windows, the first ink_9um conversion lost 0.0052 AP when two windows on one sheet counted once. That missed our 0.005 limit. After revising the conversion using unlabelled CT, we tested on a new scroll. A small loss remains on the original five windows.
+
+</details>
+
+## How it works
+
+We calibrated the model on 64 unlabelled CT tiles from PHerc. 139, 343P, 9B, 1667 and Paris 4. That let us run 97.6% of Reader V5's multiplications in INT8 while keeping sensitive layers in 32-bit floating point.
+
+The surprise came when we profiled the first version. OpenVINO spent almost half its time copying data. Convolutions wanted the channels last in memory, and each of the 144 GroupNorm layers wanted them first. Rewriting [normalisation and depth pooling](cpu_ink/reader_v5.py) cut the copying time for one tile from 3.8 seconds to 0.3.
+
+![Single-thread profile on AVX-512 with VNNI. Total time per tile fell from 8.1 to 5.2 seconds.](figures/v5_profile.png)
+
+If you reuse `norm_by_channel`, [check the numerical error](DETAILS.md#copies-between-memory-orders) first. Rounding can become significant when a group's mean is much larger than its standard deviation.
+
+## What counts as ink?
+
+We tried the first version on [11 sheets of PHercMANBp](DETAILS.md#9-an-example-a-scroll-piece-without-a-public-ink-map) covering 37 cm². Several models picked out similar marks. Then we ran the same comparison on the backs of the sheets. On one scan, the correlation between Argus V3 and ink_9um was 0.43 on the front and 0.43 on the back. Agreement alone gave us no reason to call those marks ink. We couldn't identify a letter.
+
+## Credits and licence
+
+- [Domenico Russo](https://github.com/DomRusso2/reader-v5) developed Reader V5. Its code is MIT and its weights are [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+- AndreasHad provided the KALAMOS test pages and published maps. Youssef Nader labelled PHerc. 1447, and Jeff Chen labelled PHerc. 306B and 846B (MIT). The reference for PHerc. 841 comes from a finer scan.
+- The Vesuvius Challenge provided the CT data and ink_9um. The figures use CC BY-NC 4.0. Argus V3 is by ruiconte (MIT). Thanks to divyadityabhardwaj for [Villa PR #2452](https://github.com/ScrollPrize/villa/pull/2452) and [#2453](https://github.com/ScrollPrize/villa/pull/2453).
+- Related work includes [reader-v5-fast](https://github.com/Ammar-S-Malik/reader-v5-fast) for NVIDIA GPUs, [sheetstream](https://github.com/ricardokraft11/sheetstream) for smaller downloads, [vesuvius-cpu-reader](https://github.com/jamiejmann/vesuvius-cpu-reader) for Reader V3 and [vesuvius-lite](https://github.com/archie-fox/vesuvius-lite) for other INT8 models. [How the approaches differ](DETAILS.md#8-other-projects-that-make-these-models-easier-to-run)
+
+The code, text and numerical tables use the [MIT licence](LICENSE). See [NOTICE.md](NOTICE.md) for third-party credits. This project was developed with AI assistance.
+
+[Run the tests](tests/) with `python -m pip install pytest` and `python -m pytest tests`. Some tests require Villa's Python package.
