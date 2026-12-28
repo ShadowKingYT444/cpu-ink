@@ -1,0 +1,45 @@
+{
+  "date": "2026-12-27",
+  "tested_commit": "47030a42f1b4222197b98c5c2cd81f3df1049e06",
+  "operator": "Codex (AI)",
+  "cpu": "Intel Core i7-12650H",
+  "logical_cpu_limit": 4,
+  "os": "Linux",
+  "python": "3.14.4",
+  "runs": 1,
+  "timing": "Wall time for the entire command, excluding installation and queue time.",
+  "torch": "2.16.0+cpu",
+  "openvino": "2026.5.1",
+  "reader_v5_commit": "6b9b3d21120c688786dc6e27746963b84d508aae",
+  "checkpoint_sha256": "f0b95b10be83ffdfc92005646b268266768b5b466205a4969b3ea9554d8ef826",
+  "volume": "PHerc1447",
+  "surface": "w058",
+  "read_tifxyz": {
+    "command": "python -m cpu_ink.reader_v5 read-tifxyz --tifxyz example_letters --ckpt reader-v5.pt --out letters.png --zarr https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/PHerc1447/volumes/20250521151220-8.640um-1.2m-116keV-masked.zarr",
+    "elapsed_seconds": 73.1,
+    "exit_status": 0,
+    "peak_rss_kib": 2448592
+  },
+  "includes": [
+    "online sampling",
+    "first model conversion",
+    "layer order selection",
+    "inference",
+    "image writing"
+  ],
+  "checkpoint_download_included": false,
+  "layer_order": "reverse",
+  "reader_timer_after_sampling_seconds": 46,
+  "observation": "The two large Greek letter shapes matched the README example.",
+  "comparison": {
+    "reference": "figures/example_letters.png",
+    "output_width": 1120,
+    "output_height": 640,
+    "reference_width": 560,
+    "reference_height": 320,
+    "method": "Average each 2 x 2 block of output pixels, round halves up, then compare grayscale levels on a 0 to 255 scale.",
+    "mean_absolute_difference": 0.13901785714285714,
+    "maximum_absolute_difference": 3
+  },
+  "scope": "One first run on a laptop. No PyTorch baseline was measured for this example."
+}

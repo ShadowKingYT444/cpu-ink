@@ -24,8 +24,7 @@ Time of the whole command for one test page (0.63 cm², 15 tiles of 384 x 384 px
 - The processor is an Intel Xeon with the instructions AVX512 and VNNI. It also has AMX, for new servers only. We turned AMX off for this table. With AMX and 4 threads: 61 → 24 s, 2.6x (PyTorch in FP32; bfloat16 was not tested).
 - A larger page (2.1 cm², 49 tiles, 4 threads): 192 → 82 s, 2.3x.
 - With two other busy programs on the 4 cores and 2 threads: 103 → 45 s, 2.3x (against 1 tile at a time).
-- **On a laptop** (Intel Core i7-12650H, no AVX512) we timed only the first version of cpu-ink, and only the network for single tiles: 2.0x with 4 threads. On the cloud machine with the instructions of this laptop (AVX2 + VNNI), the
-  version of today is about 1.3 times faster than the first one (one tile, 1 thread). We did not measure it on the laptop.
+- **On a laptop** (Intel Core i7-12650H, no AVX512) the first version ran single tiles 2.0x faster than PyTorch with 4 threads. On the cloud machine using this laptop's instructions (AVX2 + VNNI), the current version ran one tile about 1.3 times faster than the first version with 1 thread. The [laptop example](results/laptop_quick_start.json) below measures a full run of the current version without a PyTorch comparison.
 - **The gain depends on the processor.** Our first version was 1.9 to 2.0 times faster than PyTorch on an older cloud machine (2 and 4 threads), but only 1.5 to 1.8 times on this one, where PyTorch itself is much faster.
 - Not in these times: the download of the scan, the sampling along the mesh, the conversion of the weights at the first start, and the search for the layer order (is the front of the sheet the first or the last layer?).
 
@@ -92,6 +91,8 @@ This is the result, `letters.png` (5.5 x 9.7 mm). With 4 threads on a busy cloud
 
 <img src="figures/example_letters.png" width="420" alt="Two large Greek letters in the ink map">
 
+**Laptop check, 27 December 2026.** Codex ran the command above on Linux with an Intel Core i7-12650H limited to four logical CPUs. The first run took **73.10 s** including online sampling and model conversion. Reader V5 printed 46 s because its timer starts after sampling. The output showed the same two large Greek letter shapes as the example. [Commands and image comparison](results/laptop_quick_start.json)
+
 Your own data, from a mesh or from a rendered surface volume:
 
 ```bash
@@ -121,7 +122,7 @@ This is the author's own command line; only the network runs in another engine.
 ## Limits
 
 - **Do not lower `--overlap`.** Fewer tiles would save half of the time, but on the four unseen scrolls it lost 0.016 to 0.034 AP (first version). On scrolls that the model knows, the loss was much smaller, so it is easy to miss (`DETAILS.md`, section 3).
-- Whole commands of the version of today were timed on one cloud processor only. Not tested: AMD, Windows, Apple chips.
+- The full-command speed comparison with PyTorch covers one cloud processor. The laptop example gives a single runtime. AMD, Windows and Apple chips remain untested.
 - Without VNNI the INT8 map differs slightly; that map was not tested on labels.
 
 ## Earlier work and credits

@@ -305,7 +305,7 @@ other programs. 2 tiles in a run for Reader V5. Raw: `results/laptop_tile_speed.
 - The laptop was at its temperature limit (94 to 96 °C) in all runs, also without INT8. More than 4 threads do not help there.
 - Two tiles compared with the maps of the cloud machine: the INT8 map of ink_9um is the same bit for bit. For the others we compared about 900 points: the maps without INT8 are the same, and the INT8 map
   of Reader V5 differs by at most 2 of 255 grey levels.
-- Not measured there: the whole command, with the download and the sampling of the sheet.
+- These single-tile comparisons used the first version. In a [separate laptop run](results/laptop_quick_start.json) on 27 December 2026, the current version took 73.10 s for the full PHerc. 1447 example, including online sampling and first conversion. The checkpoint was already on disk. The 1120 × 640 output was compared with the 560 × 320 README image by averaging each 2 × 2 block and rounding halves up. The mean absolute difference was 0.14 grey levels out of 255 and the largest difference was 3. This checks the example image only.
 
 **INT8 in ONNX files.** vesuvius-lite (archie-fox) published INT8 files for eight ink models before this work. Its INT8 is "dynamic": the ranges are found again for every tile, so it needs no
 calibration, and the files are small (36 MB for ink_9um). We compared its public file of ink_9um with our versions of the same network. 20 tiles of 256 px, 1 thread, 5 repeats in mixed order,
@@ -432,6 +432,7 @@ python -m cpu_ink.reader_v5 read-tifxyz --tifxyz w3 --zarr $U/volumes/2025121615
 | `ink9_tile_speed.txt` | section 6, ink_9um. `vnni_d` = all instructions, `avx2_d` = AVX2 only |
 | `ink9_onnx_files_speed.jsonl` | section 6, ONNX files |
 | `laptop_tile_speed.jsonl` | section 6, laptop. `torch` = memory setting, 1 tile; `map` = start of the SHA-256 of the first two tiles of the map |
+| [`laptop_quick_start.json`](results/laptop_quick_start.json) | Section 6, one run of the README example on a laptop, with the command, full wall time and comparison with the example image |
 | `labels_ink9_argus.jsonl` | label scores of the smaller models, one line for each version (`tag`) and window (`seg`). `rev` = 1: layers in reverse order, `fp80` = share of blank papyrus called ink at 80% recall |
 | `pinning_villa.jsonl` | the same question for the OpenVINO backend of villa PR #2453 (`experiments/pinning_villa.py`) |
 | `quick_start.jsonl` | section 7. `version` = `today`: the first paragraph; without it: the first version |
